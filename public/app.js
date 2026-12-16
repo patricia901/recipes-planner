@@ -17,6 +17,9 @@ const welcomeUser = document.getElementById('welcome-user');
 const authMsg = document.getElementById('auth-msg');
 
 let ingredientsCatalog = [];
+let loadedRecipes = [];
+let isMatchMode = false;
+let selectedCategory = 'Toate';
 
 // ---------- Utilitare ----------
 
@@ -57,7 +60,7 @@ function unitLabel(unit) {
 }
 
 function showAuthMessage(text, isError = true) {
-    authMsg.style.color = isError ? '#dc2626' : '#2e7d32';
+    authMsg.style.color = isError ? '#b87c6e' : '#73826f';
     authMsg.textContent = text;
 }
 
@@ -145,7 +148,7 @@ document.querySelectorAll('.nav-btn').forEach((btn) => {
     });
 });
 
-function showApp() {
+async function showApp() {
     authSection.classList.add('hidden');
     appSection.classList.remove('hidden');
     userInfo.classList.remove('hidden');
@@ -153,7 +156,7 @@ function showApp() {
 
     document.getElementById('plan-date').value = new Date().toISOString().split('T')[0];
 
-    loadIngredientsCatalog();
+    await loadIngredientsCatalog();
     loadFridge();
     loadAllRecipes();
     loadMealPlan();
@@ -175,7 +178,6 @@ async function loadIngredientsCatalog() {
     }
 }
 
-// Când alegi un ingredient, unitatea lui implicită se selectează automat
 function syncDefaultUnit() {
     const id = Number(document.getElementById('ingredient-select').value);
     const ingredient = ingredientsCatalog.find((i) => i.id === id);
@@ -230,15 +232,16 @@ async function deleteFridgeItem(ingredientId) {
     }
 }
 
-// ---------- Rețete ----------
+// ---------- Rețete & Categorii ----------
 
 async function loadAllRecipes() {
     try {
-        const recipes = await api('/recipes');
-        renderRecipes(recipes);
+        isMatchMode = false;
+        loadedRecipes = await api('/recipes');
+        renderFilteredRecipes();
 
         const planSelect = document.getElementById('plan-recipe-select');
-        planSelect.innerHTML = recipes
+        planSelect.innerHTML = loadedRecipes
             .map((r) => `<option value="${r.id}">${esc(r.title)}</option>`)
             .join('');
     } catch (err) {
@@ -250,32 +253,191 @@ document.getElementById('btn-all-recipes').addEventListener('click', loadAllReci
 
 document.getElementById('btn-match-recipes').addEventListener('click', async () => {
     try {
-        const recipes = await api(`/recipes/match/${currentUser.id}`);
-        renderRecipes(recipes, true);
+        isMatchMode = true;
+        loadedRecipes = await api(`/recipes/match/${currentUser.id}`);
+        renderFilteredRecipes();
     } catch (err) {
         alert(err.message);
     }
 });
 
+// Filtrare după pilulele de categorii
+document.querySelectorAll('.cat-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+        document.querySelectorAll('.cat-pill').forEach((p) => p.classList.remove('active'));
+        pill.classList.add('active');
+        selectedCategory = pill.dataset.category;
+        renderFilteredRecipes();
+    });
+});
+
+function renderFilteredRecipes() {
+    const filtered = selectedCategory === 'Toate'
+        ? loadedRecipes
+        : loadedRecipes.filter((r) => r.category === selectedCategory);
+    renderRecipes(filtered, isMatchMode);
+}
+
 function renderRecipes(recipes, isMatch = false) {
     const grid = document.getElementById('recipes-grid');
     if (!recipes.length) {
-        grid.innerHTML = '<p>Nu s-au găsit rețete.</p>';
+        grid.innerHTML = '<p>Nu s-au găsit rețete în această categorie.</p>';
         return;
     }
     grid.innerHTML = recipes.map((r) => `
-        <div class="recipe-card">
-            ${isMatch && r.match_percentage !== undefined
-                ? `<span class="badge">Potrivire: ${Math.round(r.match_percentage)}% (${r.available_ingredients}/${r.total_ingredients} ingrediente)</span>`
-                : ''}
+        <div class="recipe-card clickable-card" onclick="openRecipeDetails(${r.id})">
+            <div class="card-badges">
+                ${r.category ? `<span class="cat-tag">${esc(r.category)}</span>` : ''}
+                ${isMatch && r.match_percentage !== undefined
+                    ? `<span class="badge">Potrivire: ${Math.round(r.match_percentage)}% (${r.available_ingredients}/${r.total_ingredients})</span>`
+                    : ''}
+            </div>
             <h3>${esc(r.title)}</h3>
             <p>${esc(r.description)}</p>
-            <p style="margin-top:8px; font-size:0.85rem; color:#6b7280;">
-                ⏱ ${esc(r.prep_time_minutes)} min • 🍽 ${esc(r.servings)} porții
+            <p class="recipe-meta">
+                ⏱ ${esc(r.prep_time_minutes)} min • 🍽 ${esc(r.servings)} porții • <span class="view-link">Vezi rețeta →</span>
             </p>
         </div>
     `).join('');
 }
+
+// ---------- Modal Detalii Rețetă ----------
+
+async function openRecipeDetails(recipeId) {
+    try {
+        const recipe = await api(`/recipes/${recipeId}`);
+        document.getElementById('modal-category').textContent = recipe.category || 'Rețetă';
+        document.getElementById('modal-title').textContent = recipe.title;
+        document.getElementById('modal-desc').textContent = recipe.description || '';
+        document.getElementById('modal-meta').textContent = `Timp de pregătire: ${recipe.prep_time_minutes} min • Porții: ${recipe.servings}`;
+
+        const ingList = document.getElementById('modal-ingredients');
+        ingList.innerHTML = (recipe.ingredients || []).length
+            ? recipe.ingredients.map((i) => `<li>${esc(i.ingredient_name)} — <strong>${esc(i.quantity)} ${esc(unitLabel(i.unit))}</strong></li>`).join('')
+            : '<li>Niciun ingredient listat.</li>';
+
+        let steps = [];
+        if (Array.isArray(recipe.instructions)) {
+            steps = recipe.instructions;
+        } else if (typeof recipe.instructions === 'string') {
+            try {
+                const parsed = JSON.parse(recipe.instructions);
+                steps = Array.isArray(parsed) ? parsed : recipe.instructions.split('\n');
+            } catch {
+                steps = recipe.instructions.split('\n');
+            }
+        }
+
+        const stepsList = document.getElementById('modal-steps');
+        stepsList.innerHTML = steps.filter(Boolean).map((s) => `<li>${esc(s)}</li>`).join('');
+
+        document.getElementById('recipe-modal').classList.remove('hidden');
+    } catch (err) {
+        alert(err.message);
+    }
+}
+
+document.getElementById('modal-close-btn').addEventListener('click', () => {
+    document.getElementById('recipe-modal').classList.add('hidden');
+});
+
+document.getElementById('recipe-modal').addEventListener('click', (e) => {
+    if (e.target.id === 'recipe-modal') {
+        document.getElementById('recipe-modal').classList.add('hidden');
+    }
+});
+
+// ---------- Formular Adăugare Rețetă Nouă ----------
+
+const newRecipeBox = document.getElementById('new-recipe-box');
+const newRecIngList = document.getElementById('new-rec-ingredients-list');
+
+function addRecipeIngredientRow() {
+    const row = document.createElement('div');
+    row.className = 'inline-form rec-ing-row';
+    const optionsHtml = ingredientsCatalog
+        .map((i) => `<option value="${i.id}" data-unit="${esc(i.default_unit)}">${esc(i.name)}</option>`)
+        .join('');
+
+    row.innerHTML = `
+        <select class="rec-ing-select" required>${optionsHtml}</select>
+        <input type="number" class="rec-ing-qty" step="0.1" min="0.1" placeholder="Cantitate" required>
+        <select class="rec-ing-unit">
+            <option value="g">g</option>
+            <option value="ml">ml</option>
+            <option value="pcs">buc</option>
+            <option value="tbsp">lingură</option>
+            <option value="tsp">linguriță</option>
+            <option value="cup">cană</option>
+        </select>
+        <button type="button" class="btn-danger" onclick="this.parentElement.remove()">✕</button>
+    `;
+
+    const selectEl = row.querySelector('.rec-ing-select');
+    const unitEl = row.querySelector('.rec-ing-unit');
+    if (selectEl.options.length > 0) {
+        unitEl.value = selectEl.options[0].dataset.unit || 'g';
+    }
+    selectEl.addEventListener('change', () => {
+        unitEl.value = selectEl.options[selectEl.selectedIndex].dataset.unit || 'g';
+    });
+
+    newRecIngList.appendChild(row);
+}
+
+document.getElementById('btn-toggle-new-recipe').addEventListener('click', () => {
+    newRecipeBox.classList.toggle('hidden');
+    if (!newRecipeBox.classList.contains('hidden') && newRecIngList.children.length === 0) {
+        addRecipeIngredientRow();
+    }
+});
+
+document.getElementById('btn-cancel-new-recipe').addEventListener('click', () => {
+    newRecipeBox.classList.add('hidden');
+});
+
+document.getElementById('btn-add-ing-row').addEventListener('click', addRecipeIngredientRow);
+
+document.getElementById('new-recipe-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const title = document.getElementById('new-rec-title').value.trim();
+    const category = document.getElementById('new-rec-category').value;
+    const prep_time_minutes = Number(document.getElementById('new-rec-time').value);
+    const servings = Number(document.getElementById('new-rec-servings').value);
+    const description = document.getElementById('new-rec-desc').value.trim();
+    const instructions = document.getElementById('new-rec-instructions').value
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+
+    const ingredients = Array.from(document.querySelectorAll('.rec-ing-row')).map((row) => ({
+        ingredient_id: Number(row.querySelector('.rec-ing-select').value),
+        quantity: Number(row.querySelector('.rec-ing-qty').value),
+        unit: row.querySelector('.rec-ing-unit').value
+    }));
+
+    try {
+        await api('/recipes', {
+            method: 'POST',
+            body: JSON.stringify({
+                author_id: currentUser.id,
+                title,
+                description,
+                instructions,
+                prep_time_minutes,
+                servings,
+                category,
+                ingredients
+            })
+        });
+        document.getElementById('new-recipe-form').reset();
+        newRecIngList.innerHTML = '';
+        newRecipeBox.classList.add('hidden');
+        loadAllRecipes();
+    } catch (err) {
+        alert(err.message);
+    }
+});
 
 // ---------- Planificator ----------
 
