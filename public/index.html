@@ -4,12 +4,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Recipe & Meal Planner</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/style.css">
 </head>
 <body>
     <header>
         <div class="container nav-bar">
-            <h1>🍳 Recipe & Meal Planner</h1>
+            <h1 class="brand-title">
+                <svg class="brand-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 13v8" />
+                    <path d="M10.5 21h3" />
+                    <path d="M12 13c-3.5 0-5.5-2.8-5.5-6.2C6.5 4.2 8.9 2.5 12 2.5s5.5 1.7 5.5 4.3C17.5 10.2 15.5 13 12 13z" />
+                    <path d="M12 13c-1.8 0-2.8-2.8-2.8-6.2 0-2.6 1.2-4.3 2.8-4.3s2.8 1.7 2.8 4.3c0 3.4-1 6.2-2.8 6.2z" />
+                    <path d="M12 2.5V13" />
+                </svg>
+                <span>Recipe &amp; Meal Planner</span>
+            </h1>
             <div id="user-info" class="hidden">
                 <span id="welcome-user"></span>
                 <button id="logout-btn" class="btn-secondary">Deconectare</button>
@@ -41,11 +53,14 @@
 
         <section id="app-section" class="hidden">
             <nav class="main-nav">
-                <button class="nav-btn active" data-view="fridge-view">🧊 Frigiderul meu</button>
-                <button class="nav-btn" data-view="recipes-view">📖 Rețete</button>
-                <button class="nav-btn" data-view="planner-view">📅 Planificator & Cumpărături</button>
+                <button type="button" class="nav-btn active" data-view="fridge-view">Frigiderul meu</button>
+                <span class="nav-divider" aria-hidden="true"></span>
+                <button type="button" class="nav-btn" data-view="recipes-view">Rețete</button>
+                <span class="nav-divider" aria-hidden="true"></span>
+                <button type="button" class="nav-btn" data-view="planner-view">Planificator &amp; Cumpărături</button>
             </nav>
 
+            <!-- FRIGIDER -->
             <div id="fridge-view" class="view">
                 <div class="card">
                     <h2>Adaugă ingredient în frigider</h2>
@@ -60,7 +75,7 @@
                             <option value="tsp">linguriță</option>
                             <option value="cup">cană</option>
                         </select>
-                        <button type="submit" class="btn-primary">Adaugă</button>
+                        <button type="submit" class="btn-primary btn-pill">Adaugă</button>
                     </form>
                 </div>
 
@@ -70,19 +85,68 @@
                 </div>
             </div>
 
+            <!-- REȚETE -->
             <div id="recipes-view" class="view hidden">
                 <div class="card">
                     <div class="section-header">
                         <h2>Rețete disponibile</h2>
-                        <div>
+                        <div class="action-group">
+                            <button type="button" id="btn-toggle-new-recipe" class="btn-secondary">+ Rețetă nouă</button>
                             <button type="button" id="btn-all-recipes" class="btn-secondary">Toate rețetele</button>
-                            <button type="button" id="btn-match-recipes" class="btn-primary">✨ Ce pot găti acum?</button>
+                            <button type="button" id="btn-match-recipes" class="btn-primary">Ce pot găti acum?</button>
                         </div>
                     </div>
+
+                    <!-- Formular adăugare rețetă nouă -->
+                    <div id="new-recipe-box" class="new-recipe-box hidden">
+                        <h3>Creează o rețetă nouă</h3>
+                        <form id="new-recipe-form">
+                            <div class="inline-form">
+                                <input type="text" id="new-rec-title" placeholder="Titlul rețetei" required>
+                                <select id="new-rec-category" required>
+                                    <option value="Proteice">Proteice</option>
+                                    <option value="Energie & Carbohidrați">Energie &amp; Carbohidrați</option>
+                                    <option value="Fibre & Legume">Fibre &amp; Legume</option>
+                                    <option value="Ușoare & Rapide">Ușoare &amp; Rapide</option>
+                                    <option value="Comfort Food">Comfort Food</option>
+                                    <option value="Desert & Gustări">Desert &amp; Gustări</option>
+                                </select>
+                                <input type="number" id="new-rec-time" min="1" placeholder="Timp (min)" required>
+                                <input type="number" id="new-rec-servings" min="1" value="2" placeholder="Porții" required>
+                            </div>
+                            <input type="text" id="new-rec-desc" placeholder="Scurtă descriere a preparatului">
+
+                            <div class="sub-label">Ingrediente necesare</div>
+                            <div id="new-rec-ingredients-list" class="recipe-ing-rows"></div>
+                            <div>
+                                <button type="button" id="btn-add-ing-row" class="btn-secondary btn-sm">+ Adaugă ingredient</button>
+                            </div>
+
+                            <textarea id="new-rec-instructions" rows="3" placeholder="Pașii de preparare (câte un pas pe fiecare rând)..." required></textarea>
+
+                            <div class="action-group">
+                                <button type="submit" class="btn-primary btn-pill">Salvează rețeta</button>
+                                <button type="button" id="btn-cancel-new-recipe" class="btn-secondary">Renunță</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Bara de filtrare pe categorii -->
+                    <div id="category-filters" class="category-pills">
+                        <button type="button" class="cat-pill active" data-category="Toate">Toate</button>
+                        <button type="button" class="cat-pill" data-category="Proteice">Proteice</button>
+                        <button type="button" class="cat-pill" data-category="Energie & Carbohidrați">Energie &amp; Carbohidrați</button>
+                        <button type="button" class="cat-pill" data-category="Fibre & Legume">Fibre &amp; Legume</button>
+                        <button type="button" class="cat-pill" data-category="Ușoare & Rapide">Ușoare &amp; Rapide</button>
+                        <button type="button" class="cat-pill" data-category="Comfort Food">Comfort Food</button>
+                        <button type="button" class="cat-pill" data-category="Desert & Gustări">Desert &amp; Gustări</button>
+                    </div>
+
                     <div id="recipes-grid" class="grid"></div>
                 </div>
             </div>
 
+            <!-- PLANIFICATOR -->
             <div id="planner-view" class="view hidden">
                 <div class="card">
                     <h2>Adaugă masă în plan</h2>
@@ -96,7 +160,7 @@
                             <option value="dinner">Cină</option>
                         </select>
                         <input type="number" id="plan-servings" min="1" value="2" placeholder="Porții" required>
-                        <button type="submit" class="btn-primary">Planifică</button>
+                        <button type="submit" class="btn-primary btn-pill">Planifică</button>
                     </form>
                 </div>
 
@@ -118,6 +182,44 @@
         </section>
     </main>
 
-    <script src="app.js"></script>
+    <!-- Modal detalii rețetă -->
+    <div id="recipe-modal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div>
+                    <span id="modal-category" class="cat-tag"></span>
+                    <h2 id="modal-title"></h2>
+                </div>
+                <button type="button" id="modal-close-btn" class="btn-secondary btn-sm">Închide</button>
+            </div>
+            <p id="modal-desc" class="modal-desc"></p>
+            <p id="modal-meta" class="modal-meta"></p>
+
+            <h3 class="modal-subtitle">Ingrediente</h3>
+            <ul id="modal-ingredients" class="modal-list"></ul>
+
+            <h3 class="modal-subtitle">Mod de preparare</h3>
+            <ol id="modal-steps" class="modal-steps"></ol>
+        </div>
+    </div>
+
+    <!-- Ilustrație botanică discretă de rozmarin -->
+    <svg class="botanical-rosemary" width="170" height="200" viewBox="0 0 220 260" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M135 258 C132 195, 138 130, 152 42" />
+        <path d="M134 218 C110 205, 92 184, 84 162 C98 175, 118 195, 134 218 Z" />
+        <path d="M136 205 C158 190, 178 172, 188 150 C174 166, 154 185, 136 205 Z" />
+        <path d="M135 182 C108 168, 90 144, 82 118 C96 135, 115 158, 135 182 Z" />
+        <path d="M138 168 C162 152, 182 130, 194 106 C178 122, 158 144, 138 168 Z" />
+        <path d="M138 142 C114 125, 98 100, 92 74 C105 92, 121 116, 138 142 Z" />
+        <path d="M142 128 C166 112, 184 90, 194 66 C179 82, 160 104, 142 128 Z" />
+        <path d="M144 102 C124 85, 112 64, 108 42 C119 58, 131 79, 144 102 Z" />
+        <path d="M147 90 C166 74, 180 56, 188 36 C176 50, 161 69, 147 90 Z" />
+        <path d="M149 66 C138 52, 132 36, 132 20 C138 33, 144 49, 149 66 Z" />
+        <path d="M151 58 C162 45, 170 32, 174 18 C166 29, 158 43, 151 58 Z" />
+        <path d="M135 235 C118 228, 104 216, 96 202" />
+        <path d="M135 230 C152 222, 166 210, 175 196" />
+    </svg>
+
+    <script src="/app.js"></script>
 </body>
 </html>

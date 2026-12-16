@@ -2,17 +2,25 @@ const express = require('express');
 const router = express.Router();
 
 module.exports = (db) => {
-    // 1. Listează toate rețetele publice
+    // 1. Listează toate rețetele publice (opțional filtrate după categorie)
     router.get('/', (req, res) => {
-        const query = `
+        const { category } = req.query;
+        let query = `
             SELECT r.*, u.full_name AS author_name 
             FROM recipes r
             LEFT JOIN users u ON r.author_id = u.id
             WHERE r.is_public = TRUE
-            ORDER BY r.created_at DESC
         `;
+        const params = [];
 
-        db.query(query, (err, results) => {
+        if (category && category !== 'Toate') {
+            query += ' AND r.category = ?';
+            params.push(category);
+        }
+
+        query += ' ORDER BY r.id DESC';
+
+        db.query(query, params, (err, results) => {
             if (err) {
                 console.error('Error fetching recipes:', err);
                 return res.status(500).json({ error: 'Database error fetching recipes.' });
@@ -32,6 +40,7 @@ module.exports = (db) => {
                 r.description,
                 r.prep_time_minutes,
                 r.servings,
+                r.category,
                 COUNT(ri.ingredient_id) AS total_ingredients,
                 COUNT(uf.ingredient_id) AS available_ingredients,
                 ROUND((COUNT(uf.ingredient_id) / COUNT(ri.ingredient_id)) * 100) AS match_percentage
@@ -39,7 +48,7 @@ module.exports = (db) => {
             JOIN recipe_ingredients ri ON r.id = ri.recipe_id
             LEFT JOIN user_fridge uf ON ri.ingredient_id = uf.ingredient_id AND uf.user_id = ?
             WHERE r.is_public = TRUE
-            GROUP BY r.id
+            GROUP BY r.id, r.title, r.description, r.prep_time_minutes, r.servings, r.category
             ORDER BY match_percentage DESC, r.prep_time_minutes ASC
         `;
 
@@ -92,22 +101,31 @@ module.exports = (db) => {
         });
     });
 
-    // 4. Adaugă o rețetă nouă + ingredientele ei
+    // 4. Adaugă o rețetă nouă + ingredientele ei (inclusiv categoria)
     router.post('/', (req, res) => {
-        const { author_id, title, description, instructions, prep_time_minutes, servings, image_url, ingredients } = req.body;
+        const { author_id, title, description, instructions, prep_time_minutes, servings, category, image_url, ingredients } = req.body;
 
         if (!title || !instructions || !prep_time_minutes) {
             return res.status(400).json({ error: 'Please provide title, instructions, and prep_time_minutes.' });
         }
 
         const insertRecipeQuery = `
-            INSERT INTO recipes (author_id, title, description, instructions, prep_time_minutes, servings, image_url)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO recipes (author_id, title, description, instructions, prep_time_minutes, servings, category, image_url)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         `;
 
         db.query(
             insertRecipeQuery,
-            [author_id || null, title, description || '', JSON.stringify(instructions), prep_time_minutes, servings || 1, image_url || null],
+            [
+                author_id || null,
+                title,
+                description || '',
+                JSON.stringify(instructions),
+                prep_time_minutes,
+                servings || 1,
+                category || 'Proteice',
+                image_url || null
+            ],
             (err, result) => {
                 if (err) {
                     console.error('Error creating recipe:', err);
